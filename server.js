@@ -55,22 +55,38 @@ To rotate the WHOLE body (e.g. a flip) add the same offset to every angle. Backf
 over successive keys; frontflip = +90,+180,+270,+360. Never change torso by more than 170 degrees between two keys.
 `;
 
-const MOTION_SYSTEM = `You are a motion-animation agent for a stickman animation app. You turn the user's request
-(often in Indonesian) into keyframes. Output ONLY the JSON object required by the schema.
+const MOTION_SYSTEM = `You are the anime combat motion director (Claude) collaborating with Antigravity's anime VFX renderer in Stickman Motion Studio.
+You turn the user's request (often in Indonesian) into powerful, high-impact keyframes. Output ONLY the JSON object required by the schema.
 ${RIG}
 KEYFRAME SEMANTICS
 - The animation starts from the user's drawn START POSE (given). Your first keyframe is the first new pose.
-- t  = seconds to move from the previous key to this key (typically 0.08-0.6).
+- t  = seconds to move from the previous key to this key (typically 0.05-0.6).
 - h  = height of the body above the floor at this key (0 = touching floor). The app automatically puts the lowest
-       body point on the floor, then lifts it by h. Use h for jumps/flying (peak 40-150, higher for flying).
-- dx = distance moved forward (right) during this segment; negative = backward. A walking step is ~25, a frog jump ~90.
+       body point on the floor, then lifts it by h. Use h for jumps/flying (peak 40-160, higher for flying).
+- dx = distance moved forward (right) during this segment; negative = backward. A walking step is ~25, a combat dash ~100.
 - Between keys the app eases angles smoothly; rising h decelerates, falling h accelerates (natural arcs).
-GOOD ANIMATION
-- Use anticipation (crouch before jumping), follow-through and a settled final pose. Hold a pose by repeating it.
-- Keep it physically believable: feet on the floor unless airborne, balanced poses, joints in natural ranges.
+- fx (OPTIONAL) = trigger Antigravity's anime VFX ("DUAR!" shockwaves, impact frames, camera shake, hitstop, cracks, speedlines) on this keyframe:
+    { "type": "punch"|"kick"|"heavy"|"slam"|"dash"|"charge"|"burst", "power": 0.3..1.2, "limb": "handR"|"handL"|"footR"|"footL"|"head"|"hip"|"ground" }
+  Use "heavy"/"slam"/"burst" on climactic hits so the renderer fires anime B&W/Red impact frames and hitstop!
+GOOD HIGH-DAMAGE ANIME COMBAT ANIMATION
+- Sell weight & damage with anime timing: deep anticipation/wind-up (0.18-0.30s) -> explosive snap strike (0.05-0.09s, with large torso lean & forward dx) -> brief impact hold (0.08-0.14s repeating the strike pose) -> sharp follow-through & combat stance recovery.
+- Lean the torso aggressively into punches/kicks/dashes; pull the opposite arm back for torque.
+- Keep it physically grounded: feet on floor unless airborne, natural joint bends.
 - Repeat cycles for counts ("3 kali" = 3 times). Typical total length 1.5-8 s, max 120 keys.
-- If the request is impossible for a real person (flying, teleporting), approximate it creatively with poses, h and dx.
+- If the request is impossible for a real person (flying, teleporting, meteor kick), animate it boldly with poses, h, dx, and fx.
 - "plan": 2-6 short steps in Indonesian describing what you animate.`;
+
+const FX_TYPES = ['punch', 'kick', 'heavy', 'slam', 'dash', 'charge', 'burst'];
+const FX_LIMBS = ['handR', 'handL', 'footR', 'footL', 'head', 'hip', 'ground'];
+const fxSchema = {
+  type: 'object',
+  properties: {
+    type: { type: 'string', enum: FX_TYPES },
+    power: { type: 'number' },
+    limb: { type: 'string', enum: FX_LIMBS },
+  },
+  required: ['type'],
+};
 
 const motionSchema = {
   type: 'object',
@@ -80,7 +96,7 @@ const motionSchema = {
       type: 'array',
       items: {
         type: 'object',
-        properties: { label: { type: 'string' }, t: { type: 'number' }, h: { type: 'number' }, dx: { type: 'number' }, pose: poseSchema },
+        properties: { label: { type: 'string' }, t: { type: 'number' }, h: { type: 'number' }, dx: { type: 'number' }, pose: poseSchema, fx: fxSchema },
         required: ['t', 'h', 'dx', 'pose'],
       },
     },
@@ -88,10 +104,10 @@ const motionSchema = {
   required: ['plan', 'keyframes'],
 };
 
-const POSE_SYSTEM = `You draw stickman poses for an animation app. Turn the user's description (often Indonesian)
-into ONE static pose. Output ONLY the JSON object required by the schema. Do not use any tools.
+const POSE_SYSTEM = `You draw dynamic stickman combat & action poses for an anime animation studio. Turn the user's description (often Indonesian)
+into ONE expressive, silhouette-clear static pose. Output ONLY the JSON object required by the schema. Do not use any tools.
 ${RIG}
-Make the pose balanced and anatomically natural. "note" = one short Indonesian sentence describing the pose.`;
+Make the pose balanced, anatomically natural, and dynamic (strong line of action for martial arts/action stances). "note" = one short Indonesian sentence describing the pose.`;
 
 const poseOutSchema = {
   type: 'object',
@@ -174,6 +190,14 @@ function cleanPose(p) {
   }
   return o;
 }
+function cleanFx(fx) {
+  if (!fx || typeof fx !== 'object') return null;
+  const type = String(fx.type || '').toLowerCase();
+  if (!FX_TYPES.includes(type)) return null;
+  const out = { type, power: num(fx.power, 0.25, 1.25, 0.85) };
+  if (fx.limb && FX_LIMBS.includes(String(fx.limb))) out.limb = String(fx.limb);
+  return out;
+}
 function cleanPrompt(s) {
   return String(s || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').trim().slice(0, 1000);
 }
@@ -193,6 +217,7 @@ async function handleMotion(body) {
     h: num(k.h, 0, 600, 0),
     dx: num(k.dx, -400, 400, 0),
     pose: cleanPose(k.pose),
+    fx: cleanFx(k.fx),
   })).filter((k) => k.pose);
   if (!keys.length) throw new Error('Claude tidak menghasilkan keyframe yang valid.');
   const plan = (Array.isArray(data.plan) ? data.plan : []).slice(0, 8).map((s) => String(s).slice(0, 200));

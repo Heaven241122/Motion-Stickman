@@ -1,13 +1,13 @@
-/* Editor pose (panel kiri): seret titik sendi untuk membentuk pose awal. */
+/* Editor pose (panel kiri): seret titik sendi untuk membentuk kuda-kuda & pose tempur awal. */
 (function () {
   'use strict';
   const SM = window.SM;
 
-  const NEAR = '#f08c3a';   // sisi depan
-  const FAR = '#4f86e8';    // sisi belakang
-  const BODY = '#2b2f3a';
+  const NEAR = '#e63946';   // sisi depan (Merah)
+  const FAR = '#2563eb';    // sisi belakang (Biru)
+  const BODY = '#111318';   // badan & kepala (Hitam tinta)
 
-  // sendi yang bisa diseret -> [nama sudut, titik pangkal, dasar sudut]
+  // sendi yang bisa diseret -> nama sudut
   const HANDLES = {
     neck: 'torso', head: 'head',
     elbowL: 'uaL', handL: 'faL', elbowR: 'uaR', handR: 'faR',
@@ -18,8 +18,10 @@
     const ctx = canvas.getContext('2d');
     const S = canvas.width / 270;               // skala dunia -> piksel
     const O = { x: canvas.width / 2, y: canvas.height * 0.5 };
-    let pose = SM.normalizePose(opts.pose || SM.fromAbs(SM.POSES.STAND));
+    let pose = SM.normalizePose(opts.pose || SM.fromAbs(SM.POSES.GUARD || SM.POSES.STAND));
     let drag = null, hover = null;
+    let headband = opts.headband !== false;
+    let themeId = opts.theme || 'ink';
     const undo = [];
 
     const toWorld = (e) => {
@@ -64,41 +66,63 @@
     function draw() {
       const Wd = canvas.width, H = canvas.height;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, Wd, H);
-      // grid
-      ctx.strokeStyle = '#eef0f4';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, Wd, H);
+
+      // Grid kertas manga halus
+      ctx.strokeStyle = '#eceef2';
       ctx.lineWidth = 1;
       for (let gx = O.x % (20 * S); gx < Wd; gx += 20 * S) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
       for (let gy = O.y % (20 * S); gy < H; gy += 20 * S) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(Wd, gy); ctx.stroke(); }
 
+      // Sumbu tengah bantu
+      ctx.strokeStyle = '#dfe3ea';
+      ctx.beginPath(); ctx.moveTo(O.x, 0); ctx.lineTo(O.x, H); ctx.stroke();
+
       ctx.setTransform(S, 0, 0, S, O.x, O.y);
-      // lantai otomatis
+      // Lantai otomatis
       const fy = SM.lowest(pose);
-      ctx.setLineDash([6 / S, 5 / S]);
-      ctx.strokeStyle = '#b9bfca';
-      ctx.lineWidth = 1.5 / S;
+      ctx.setLineDash([7 / S, 5 / S]);
+      ctx.strokeStyle = '#111318';
+      ctx.lineWidth = 1.6 / S;
       ctx.beginPath(); ctx.moveTo(-200, fy); ctx.lineTo(200, fy); ctx.stroke();
       ctx.setLineDash([]);
 
       const s = SM.solve(pose);
-      SM.drawFigure(ctx, s, { near: NEAR, far: FAR, body: BODY, width: 5 });
+      const th = (SM.THEMES && SM.THEMES[themeId]) || { headband: '#e63946' };
+      SM.drawFigure(ctx, s, {
+        combat: true,
+        near: NEAR,
+        far: FAR,
+        body: BODY,
+        headFill: BODY,
+        rim: '#ffffff',
+        width: 6.2,
+        headband,
+        headbandColor: th.headband,
+        time: 0.4,
+      });
 
+      // Titik sendi interaktif
       for (const name in HANDLES) {
         const pt = s[name];
         const on = name === hover || name === drag;
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, (on ? 7.5 : 5.5) / S * 1.6, 0, Math.PI * 2);
-        ctx.fillStyle = on ? '#fff7d6' : '#ffffff';
+        ctx.arc(pt.x, pt.y, (on ? 7.8 : 5.4) / S * 1.55, 0, Math.PI * 2);
+        ctx.fillStyle = on ? '#facc15' : '#ffffff';
         ctx.fill();
-        ctx.lineWidth = 2 / S * 1.4;
+        ctx.lineWidth = 2.2 / S * 1.35;
         ctx.strokeStyle = name.endsWith('L') ? FAR : name.endsWith('R') ? NEAR : BODY;
         ctx.stroke();
       }
-      // pinggul (titik pusat, tetap)
+      // Pinggul (titik pusat tetap)
       ctx.beginPath();
-      ctx.arc(0, 0, 3.5 / S * 1.6, 0, Math.PI * 2);
-      ctx.fillStyle = BODY;
+      ctx.arc(0, 0, 3.8 / S * 1.55, 0, Math.PI * 2);
+      ctx.fillStyle = '#facc15';
       ctx.fill();
+      ctx.lineWidth = 1.8 / S * 1.3;
+      ctx.strokeStyle = BODY;
+      ctx.stroke();
     }
 
     const changed = () => { draw(); opts.onChange && opts.onChange(api.getPose()); };
@@ -132,6 +156,8 @@
         pose = SM.normalizePose(p);
         changed();
       },
+      setHeadband(on) { headband = !!on; draw(); },
+      setTheme(id) { themeId = id || 'ink'; draw(); },
       mirror() { api.setPose(SM.mirrorPose(pose)); },
       undo() { if (undo.length) { pose = undo.pop(); changed(); } },
       draw,

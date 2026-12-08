@@ -41,12 +41,14 @@ Dipakai bila server tidak jalan atau "Otak agen" diset ke *Lokal*. Agen ini mema
 
 | File | Isi |
 |---|---|
-| `js/skeleton.js` | tulang, sudut, forward kinematics, menggambar stickman |
-| `js/motions.js` | pose dasar, pustaka gerakan, penyusun keyframe & interpolasi |
+| `js/skeleton.js` | tulang, sudut, forward kinematics, tema warna dasar, renderer tempur & ikat kepala |
+| `js/vfx.js` | mesin VFX pertarungan anime (impact frames, shockwave, starburst DUAR, smear, retakan, speedlines) |
+| `js/motions.js` | pose dasar & tempur, pustaka gerakan, penyusun keyframe (+ dukungan `fx`) & interpolasi |
 | `js/agent.js` | pemahaman prompt → rencana gerakan |
 | `js/editor.js` | editor pose (panel kiri) |
-| `js/player.js` | pemutar animasi, kamera, rekam video (panel kanan) |
+| `js/player.js` | arena pertarungan, kamera shake/zoom, hitstop, rekam video (panel kanan) |
 | `js/main.js` | menyambungkan semuanya |
-| `server.js` | server lokal: menyajikan aplikasi + meneruskan prompt ke `claude` dan `agy` |
+| `server.js` | server lokal: menyajikan aplikasi + meneruskan prompt ke `claude` (motion + `fx`) dan `agy` |
+| `DESIGN-VFX.md` | kontrak desain visual & `fx` antara Antigravity (visual) dan Claude (motion) |
 
 Untuk pengujian, URL menerima parameter: `index.html?pose=berdiri&prompt=salto%20belakang&t=0.8`.

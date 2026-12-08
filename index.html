@@ -3,35 +3,54 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Stickman Motion Studio</title>
+  <title>Stickman Combat Studio — Anime VFX &amp; Motion</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
     <div class="brand">
-      <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="8" r="5"/><path d="M20 13v13M20 17l-9 6M20 17l9-5M20 26l-7 10M20 26l8 9"/></svg>
+      <svg class="logo" viewBox="0 0 44 44" aria-hidden="true">
+        <rect x="2" y="2" width="40" height="40" rx="8" class="logo-box"/>
+        <circle cx="24" cy="11" r="4.8" class="logo-head"/>
+        <path d="M19.5 10.2 L10 7.5 M19.5 11.4 L11.5 13" class="logo-band"/>
+        <path d="M23 16 L19 26 M22 19 L34 17 M22 19 L13 23 M19 26 L12 36 M19 26 L30 35" class="logo-limbs"/>
+        <path d="M36 17 L41 14 M36 17 L41 20 M36 17 L39 11" class="logo-spark"/>
+      </svg>
       <div>
-        <h1>Stickman Motion Studio</h1>
-        <p>Gambar pose (atau minta agy) → tulis perintah → Claude membuat gerakannya</p>
+        <div class="title-row">
+          <h1>Stickman Combat Studio</h1>
+          <span class="pill red">ANIME VFX</span>
+        </div>
+        <p>Desain &amp; VFX <strong>Antigravity</strong> × Koreografi &amp; Damage <strong>Claude</strong> — pertarungan stickman bertenaga</p>
       </div>
+    </div>
+    <div class="collab-badges" aria-label="Pembagian peran agen">
+      <span class="badge agy">Antigravity · Visual &amp; DUAR VFX</span>
+      <span class="badge claude">Claude · Motion &amp; Damage</span>
     </div>
   </header>
 
   <main class="flow">
     <section class="card" id="col-editor">
-      <div class="card-head"><span class="step">1</span><h2>Gambar pose awal</h2></div>
+      <div class="card-head">
+        <span class="step">1</span>
+        <h2>Desain &amp; Pose Awal</h2>
+      </div>
       <canvas id="editor" width="520" height="520"></canvas>
       <div class="row">
         <label>Preset <select id="preset"></select></label>
-        <button id="btn-mirror" title="Tukar tangan & kaki depan dengan yang belakang">⇄ Cermin</button>
+        <label>Warna <select id="theme"></select></label>
+      </div>
+      <div class="row">
+        <button id="btn-mirror" title="Tukar tangan &amp; kaki depan dengan yang belakang">⇄ Cermin</button>
         <button id="btn-undo" title="Batalkan (Ctrl+Z)">↶ Undo</button>
       </div>
-      <p class="hint">Seret titik sendi untuk membentuk pose.
-        <span class="dot near"></span>depan <span class="dot far"></span>belakang · garis putus-putus = lantai.</p>
+      <p class="hint">Seret titik sendi untuk mengatur kuda-kuda.
+        <span class="dot near"></span>depan <span class="dot far"></span>belakang · garis putus = lantai.</p>
       <div class="ai-box">
-        <label for="pose-prompt" class="ai-label"><span class="badge agy">agy</span> Minta agy menggambar pose</label>
+        <label for="pose-prompt" class="ai-label"><span class="badge agy">agy</span> Minta agy menggambar pose tempur</label>
         <div class="row nowrap">
-          <input id="pose-prompt" type="text" maxlength="500" placeholder="mis. kuda-kuda silat, tangan kanan menunjuk ke atas">
+          <input id="pose-prompt" type="text" maxlength="500" placeholder="mis. kuda-kuda silat rendah, siap tinju super">
           <button id="btn-draw">🎨 Gambar</button>
         </div>
         <div id="pose-status" class="hint"></div>
@@ -41,16 +60,19 @@
     <div class="arrow" aria-hidden="true">➜</div>
 
     <section class="card" id="col-agent">
-      <div class="card-head"><span class="step">2</span><h2>Perintah ke agen</h2></div>
-      <label class="brain">Otak agen
+      <div class="card-head">
+        <span class="step red">2</span>
+        <h2>Koreografi &amp; Damage</h2>
+      </div>
+      <label class="brain">Otak gerak
         <select id="brain">
-          <option value="claude">Claude: bisa gerakan apa saja</option>
-          <option value="local">Lokal: cepat, gerakan terbatas</option>
+          <option value="claude">Claude: koreografi bebas &amp; berdamage</option>
+          <option value="local">Lokal: instan, kombo bawaan</option>
         </select>
       </label>
       <div id="bridge-status" class="hint"></div>
-      <textarea id="prompt" rows="3" maxlength="1000" placeholder="contoh: lompat kodok 3 kali lalu berdiri dan melambai"></textarea>
-      <button id="btn-go" class="primary">✨ Buat gerakan</button>
+      <textarea id="prompt" rows="3" maxlength="1000" placeholder="contoh: kumpul tenaga lalu dash dan pukulan super, akhiri tendangan terbang"></textarea>
+      <button id="btn-go" class="primary">⚡ Buat gerakan</button>
       <div class="chips" id="chips"></div>
       <div class="agent-log" id="log" aria-live="polite"></div>
       <details class="help">
@@ -65,22 +87,31 @@
     <div class="arrow" aria-hidden="true">➜</div>
 
     <section class="card" id="col-player">
-      <div class="card-head"><span class="step">3</span><h2>Hasil animasi</h2></div>
+      <div class="card-head head-split">
+        <div class="card-head">
+          <span class="step">3</span>
+          <h2>Arena Pertarungan</h2>
+        </div>
+        <span id="fx-count" class="pill mono">0 benturan</span>
+      </div>
       <canvas id="player" width="760" height="520"></canvas>
       <div class="row controls">
         <button id="btn-play" class="icon" title="Putar / jeda (Spasi)">▶</button>
         <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Posisi waktu">
         <span id="time" class="mono">0.0 / 0.0 d</span>
       </div>
-      <div class="row">
+      <div class="row fx-bar">
         <label>Kecepatan
           <select id="speed">
             <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
             <option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option>
           </select>
         </label>
+        <label class="check"><input type="checkbox" id="fx" checked> Efek DUAR</label>
+        <label class="check"><input type="checkbox" id="impact" checked> Impact Frame</label>
+        <label class="check"><input type="checkbox" id="headband" checked> Ikat Kepala</label>
+        <label class="check"><input type="checkbox" id="trail" checked> Jejak</label>
         <label class="check"><input type="checkbox" id="loop" checked> Ulang</label>
-        <label class="check"><input type="checkbox" id="trail" checked> Jejak gerak</label>
       </div>
       <div class="row">
         <button id="btn-grab" title="Pakai frame yang sedang tampil sebagai pose awal di kiri">⤺ Jadikan pose awal</button>
@@ -90,9 +121,10 @@
     </section>
   </main>
 
-  <footer>Tanpa API key · Claude &amp; agy memakai akun yang sudah login di PC ini lewat <code>node server.js</code> · agen lokal tetap jalan tanpa internet.</footer>
+  <footer>Palet warna dasar (Hitam · Putih · Merah · Biru · Kuning) · Claude &amp; agy via <code>node server.js</code> · Kontrak VFX: <code>DESIGN-VFX.md</code></footer>
 
   <script src="js/skeleton.js"></script>
+  <script src="js/vfx.js"></script>
   <script src="js/motions.js"></script>
   <script src="js/agent.js"></script>
   <script src="js/editor.js"></script>
