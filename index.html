@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stickman Motion Studio</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="8" r="5"/><path d="M20 13v13M20 17l-9 6M20 17l9-5M20 26l-7 10M20 26l8 9"/></svg>
+      <div>
+        <h1>Stickman Motion Studio</h1>
+        <p>Gambar pose → tulis perintah → agen membuat gerakannya</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="flow">
+    <section class="card" id="col-editor">
+      <div class="card-head"><span class="step">1</span><h2>Gambar pose awal</h2></div>
+      <canvas id="editor" width="520" height="520"></canvas>
+      <div class="row">
+        <label>Preset <select id="preset"></select></label>
+        <button id="btn-mirror" title="Tukar tangan & kaki depan dengan yang belakang">⇄ Cermin</button>
+        <button id="btn-undo" title="Batalkan (Ctrl+Z)">↶ Undo</button>
+      </div>
+      <p class="hint">Seret titik sendi untuk membentuk pose.
+        <span class="dot near"></span>depan <span class="dot far"></span>belakang · garis putus-putus = lantai.</p>
+    </section>
+
+    <div class="arrow" aria-hidden="true">➜</div>
+
+    <section class="card" id="col-agent">
+      <div class="card-head"><span class="step">2</span><h2>Perintah ke agen</h2></div>
+      <textarea id="prompt" rows="3" placeholder="contoh: lompat kodok 3 kali lalu berdiri dan melambai"></textarea>
+      <button id="btn-go" class="primary">✨ Buat gerakan</button>
+      <div class="chips" id="chips"></div>
+      <div class="agent-log" id="log" aria-live="polite"></div>
+      <details class="help">
+        <summary>Gerakan yang dipahami agen</summary>
+        <ul id="motion-list"></ul>
+        <p>Pengubah: <b>3 kali</b>, <b>cepat</b>/<b>pelan</b>/<b>slow motion</b>, <b>tinggi</b>/<b>rendah</b>,
+          <b>jauh</b>/<b>pendek</b>, <b>mundur</b>, <b>ke kiri</b>/<b>ke kanan</b>, <b>tunggu 2 detik</b>.
+          Sambung beberapa gerakan dengan <b>lalu</b>, <b>kemudian</b>, <b>dan</b>, atau koma.</p>
+      </details>
+    </section>
+
+    <div class="arrow" aria-hidden="true">➜</div>
+
+    <section class="card" id="col-player">
+      <div class="card-head"><span class="step">3</span><h2>Hasil animasi</h2></div>
+      <canvas id="player" width="760" height="520"></canvas>
+      <div class="row controls">
+        <button id="btn-play" class="icon" title="Putar / jeda (Spasi)">▶</button>
+        <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Posisi waktu">
+        <span id="time" class="mono">0.0 / 0.0 d</span>
+      </div>
+      <div class="row">
+        <label>Kecepatan
+          <select id="speed">
+            <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="loop" checked> Ulang</label>
+        <label class="check"><input type="checkbox" id="trail" checked> Jejak gerak</label>
+      </div>
+      <div class="row">
+        <button id="btn-grab" title="Pakai frame yang sedang tampil sebagai pose awal di kiri">⤺ Jadikan pose awal</button>
+        <button id="btn-video">⏺ Rekam video</button>
+        <button id="btn-json">⬇ Simpan JSON</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>Berjalan 100% di browser kamu · tanpa internet, tanpa akun, tanpa biaya.</footer>
+
+  <script src="js/skeleton.js"></script>
+  <script src="js/motions.js"></script>
+  <script src="js/agent.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
