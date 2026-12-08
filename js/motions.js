@@ -251,7 +251,8 @@
       keys.push(Object.assign({}, last(), { pose: SM.clonePose(last().pose), time, h: 0, f }));
     };
     for (const st of steps) {
-      const m = SM.MOTION_BY_ID[st.motion];
+      // langkah dari agen AI membawa keyframe sendiri (pose absolut derajat)
+      const m = st.keys ? { build: () => st.keys.map((k) => K(k.pose, k.t, k)) } : SM.MOTION_BY_ID[st.motion];
       const o = st.opts;
       const t0 = time;
       if (m.turn) turnTo(-f);

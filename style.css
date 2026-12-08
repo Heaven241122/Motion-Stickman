@@ -139,3 +139,22 @@ footer { text-align: center; color: #a29a89; font-size: 12px; padding: 0 0 14px;
   .flow { grid-template-columns: 1fr; max-width: 760px; margin: 0 auto; width: 100%; }
   .arrow { transform: rotate(90deg); }
 }
+
+.row.nowrap { flex-wrap: nowrap; }
+input[type="text"] {
+  font: inherit; flex: 1; min-width: 0;
+  border: 1px solid #d6d1c4; border-radius: 8px; padding: 6px 9px;
+}
+.ai-box { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.ai-label { color: var(--ink); font-weight: 600; font-size: 13px; }
+.brain { justify-content: space-between; white-space: nowrap; }
+.brain select { flex: 1; }
+.badge { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; color: #fff; letter-spacing: 0.02em; }
+.badge.agy { background: #3b7be0; }
+.badge.claude { background: #c96442; }
+.badge.local { background: #6b7280; }
+.hint.ok { color: var(--ok); }
+.hint.warn { color: var(--warn); }
+.spin { display: inline-block; width: 11px; height: 11px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: -1px; margin-right: 4px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+footer code { background: #ebe6da; padding: 0 4px; border-radius: 4px; }

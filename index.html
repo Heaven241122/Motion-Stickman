@@ -12,7 +12,7 @@
       <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="8" r="5"/><path d="M20 13v13M20 17l-9 6M20 17l9-5M20 26l-7 10M20 26l8 9"/></svg>
       <div>
         <h1>Stickman Motion Studio</h1>
-        <p>Gambar pose → tulis perintah → agen membuat gerakannya</p>
+        <p>Gambar pose (atau minta agy) → tulis perintah → Claude membuat gerakannya</p>
       </div>
     </div>
   </header>
@@ -28,18 +28,33 @@
       </div>
       <p class="hint">Seret titik sendi untuk membentuk pose.
         <span class="dot near"></span>depan <span class="dot far"></span>belakang · garis putus-putus = lantai.</p>
+      <div class="ai-box">
+        <label for="pose-prompt" class="ai-label"><span class="badge agy">agy</span> Minta agy menggambar pose</label>
+        <div class="row nowrap">
+          <input id="pose-prompt" type="text" maxlength="500" placeholder="mis. kuda-kuda silat, tangan kanan menunjuk ke atas">
+          <button id="btn-draw">🎨 Gambar</button>
+        </div>
+        <div id="pose-status" class="hint"></div>
+      </div>
     </section>
 
     <div class="arrow" aria-hidden="true">➜</div>
 
     <section class="card" id="col-agent">
       <div class="card-head"><span class="step">2</span><h2>Perintah ke agen</h2></div>
-      <textarea id="prompt" rows="3" placeholder="contoh: lompat kodok 3 kali lalu berdiri dan melambai"></textarea>
+      <label class="brain">Otak agen
+        <select id="brain">
+          <option value="claude">Claude: bisa gerakan apa saja</option>
+          <option value="local">Lokal: cepat, gerakan terbatas</option>
+        </select>
+      </label>
+      <div id="bridge-status" class="hint"></div>
+      <textarea id="prompt" rows="3" maxlength="1000" placeholder="contoh: lompat kodok 3 kali lalu berdiri dan melambai"></textarea>
       <button id="btn-go" class="primary">✨ Buat gerakan</button>
       <div class="chips" id="chips"></div>
       <div class="agent-log" id="log" aria-live="polite"></div>
       <details class="help">
-        <summary>Gerakan yang dipahami agen</summary>
+        <summary>Gerakan yang dipahami agen lokal</summary>
         <ul id="motion-list"></ul>
         <p>Pengubah: <b>3 kali</b>, <b>cepat</b>/<b>pelan</b>/<b>slow motion</b>, <b>tinggi</b>/<b>rendah</b>,
           <b>jauh</b>/<b>pendek</b>, <b>mundur</b>, <b>ke kiri</b>/<b>ke kanan</b>, <b>tunggu 2 detik</b>.
@@ -75,7 +90,7 @@
     </section>
   </main>
 
-  <footer>Berjalan 100% di browser kamu · tanpa internet, tanpa akun, tanpa biaya.</footer>
+  <footer>Tanpa API key · Claude &amp; agy memakai akun yang sudah login di PC ini lewat <code>node server.js</code> · agen lokal tetap jalan tanpa internet.</footer>
 
   <script src="js/skeleton.js"></script>
   <script src="js/motions.js"></script>

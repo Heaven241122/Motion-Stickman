@@ -20,7 +20,9 @@
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(STORE) || '{}'); } catch (e) { saved = {}; }
   const save = () => {
-    try { localStorage.setItem(STORE, JSON.stringify({ pose: editor.getPose(), prompt: $('prompt').value })); } catch (e) { /* abaikan */ }
+    try {
+      localStorage.setItem(STORE, JSON.stringify({ pose: editor.getPose(), prompt: $('prompt').value, brain: $('brain').value }));
+    } catch (e) { /* abaikan */ }
   };
 
   const params = new URLSearchParams(location.search);
@@ -70,13 +72,114 @@
   }
   const escHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // ---------- jembatan ke Claude & agy (server.js) ----------
+  let bridge = false;
+  let busy = false;
+  async function postJSON(url, body) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 200000);
+    try {
+      const r = await fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal,
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || `Server menjawab ${r.status}`);
+      return data;
+    } catch (e) {
+      if (e.name === 'AbortError') throw new Error('Waktu habis menunggu agen.');
+      if (e instanceof TypeError) throw new Error('Server lokal tidak terhubung. Jalankan: node server.js');
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function checkBridge() {
+    const el = $('bridge-status');
+    if (location.protocol === 'file:') {
+      bridge = false;
+    } else {
+      try {
+        const r = await fetch('/api/status');
+        const st = await r.json();
+        bridge = !!(st.claude || st.agy);
+        if (bridge) {
+          el.className = 'hint ok';
+          el.innerHTML = `Terhubung: ${st.claude ? `<span class="badge claude">Claude</span> (${escHtml(st.claudeModel)})` : ''} ${st.agy ? '<span class="badge agy">agy</span>' : ''}`;
+          $('btn-draw').disabled = !st.agy;
+          if (!st.agy) $('pose-status').textContent = 'agy tidak ditemukan di PC ini.';
+          return;
+        }
+      } catch (e) { bridge = false; }
+    }
+    el.className = 'hint warn';
+    el.innerHTML = 'Claude &amp; agy butuh server lokal: jalankan <code>node server.js</code> di folder stickman, lalu buka <b>http://127.0.0.1:5173</b>. Sementara ini dipakai agen lokal.';
+    $('btn-draw').disabled = true;
+  }
+
+  function setBusy(on) {
+    busy = on;
+    $('btn-go').disabled = on;
+    $('btn-go').textContent = on ? '⏳ Agen bekerja…' : '✨ Buat gerakan';
+  }
+
+  async function runClaude(prompt) {
+    setBusy(true);
+    const t0 = Date.now();
+    writeLog([
+      '<div class="head"><span class="badge claude">Claude</span> sedang menyusun gerakan…</div>',
+      '<span class="muted"><span class="spin"></span>Biasanya 10–60 detik. Mulai dari pose yang kamu gambar.</span>',
+    ]);
+    try {
+      const r = await postJSON('/api/motion', { prompt, start: SM.toAbs(editor.getPose()) });
+      plan = {
+        source: 'claude',
+        reply: r,
+        steps: [{ keys: r.keyframes, label: 'Claude', notes: [], opts: { count: 1, speed: 1, height: 1, dist: 1, dir: 1, facing: 0 } }],
+      };
+      const anim = SM.compile(editor.getPose(), plan.steps);
+      const lines = ['<div class="head"><span class="badge claude">Claude</span> 📋 Rencana gerakan:</div>'];
+      if (r.plan.length) lines.push('<ol>' + r.plan.map((p) => `<li>${escHtml(p)}</li>`).join('') + '</ol>');
+      lines.push(`<span class="ok">✓ ${r.keyframes.length} keyframe · total ${anim.duration.toFixed(1)} detik · dijawab dalam ${((Date.now() - t0) / 1000).toFixed(0)} detik.</span>`);
+      writeLog(lines);
+      player.setAnim(anim, { autoplay: true });
+    } catch (e) {
+      writeLog([`<span class="warn">✗ ${escHtml(e.message)}</span>`, '<span class="muted">Coba lagi, atau ganti otak agen ke “Lokal”.</span>']);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function drawWithAgy() {
+    const text = $('pose-prompt').value.trim();
+    const el = $('pose-status');
+    if (!text) { el.className = 'hint warn'; el.textContent = 'Tulis dulu pose yang mau digambar.'; return; }
+    if (!bridge) { el.className = 'hint warn'; el.textContent = 'Server lokal belum jalan (node server.js).'; return; }
+    $('btn-draw').disabled = true;
+    el.className = 'hint';
+    el.innerHTML = '<span class="spin"></span>agy sedang menggambar pose…';
+    try {
+      const r = await postJSON('/api/pose', { prompt: text, current: SM.toAbs(editor.getPose()) });
+      editor.setPose(SM.fromAbs(r.pose));
+      el.className = 'hint ok';
+      el.textContent = `✓ ${r.note || 'Pose selesai digambar.'} (${r.seconds} d) · bisa dirapikan dengan menyeret sendi.`;
+    } catch (e) {
+      el.className = 'hint warn';
+      el.textContent = `✗ ${e.message}`;
+    } finally {
+      $('btn-draw').disabled = false;
+    }
+  }
+
   function runAgent() {
     const prompt = $('prompt').value.trim();
     save();
+    if (busy) return;
     if (!prompt) {
       writeLog(['<span class="warn">Tulis dulu perintahnya, misalnya “lompat kodok 3 kali”.</span>']);
       return;
     }
+    if ($('brain').value === 'claude' && bridge) { runClaude(prompt); return; }
     const result = SM.plan(prompt);
     const lines = ['<div class="head">🧠 Memahami perintah…</div>'];
     lines.push('<span class="muted">Mulai dari pose yang kamu gambar di kiri.</span>');
@@ -173,7 +276,9 @@
       app: 'Stickman Motion Studio',
       prompt: $('prompt').value,
       note: 'Sudut dalam derajat, relatif (lihat js/skeleton.js). x = maju, h = tinggi lompatan, f = arah hadap.',
-      steps: plan.steps.map((s) => ({ motion: s.motion, count: s.opts.count, notes: s.notes })),
+      agent: plan.source === 'claude' ? 'claude' : 'lokal',
+      plan: plan.source === 'claude' ? plan.reply.plan : undefined,
+      steps: plan.steps.map((s) => ({ motion: s.motion || 'claude', count: s.opts.count, notes: s.notes })),
       duration: +st.anim.duration.toFixed(3),
       keyframes: st.anim.keys.map((k) => ({ time: +k.time.toFixed(3), x: +k.x.toFixed(1), h: +k.h.toFixed(1), f: k.f, pose: deg(k.pose) })),
     };
@@ -186,8 +291,14 @@
     else if (e.code === 'Space' && !typing) { e.preventDefault(); player.toggle(); }
   });
 
+  $('btn-draw').addEventListener('click', drawWithAgy);
+  $('pose-prompt').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); drawWithAgy(); } });
+  $('brain').addEventListener('change', save);
+
   // ---------- mulai ----------
+  if (saved.brain === 'local' || params.get('brain') === 'local') $('brain').value = 'local';
   $('prompt').value = params.get('prompt') || saved.prompt || '';
+  checkBridge();
   rebuild(false);
   if (params.get('prompt')) {
     runAgent();
