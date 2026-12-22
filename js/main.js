@@ -114,25 +114,39 @@
 
   async function checkBridge() {
     const el = $('bridge-status');
-    if (location.protocol === 'file:') {
+    const goLocal = (info) => {
       bridge = false;
-    } else {
-      try {
-        const r = await fetch('/api/status');
-        const st = await r.json();
-        bridge = !!(st.claude || st.agy);
-        if (bridge) {
-          el.className = 'hint ok';
-          el.innerHTML = `Terhubung: ${st.claude ? `<span class="badge claude">Claude</span> (${escHtml(st.claudeModel)})` : ''} ${st.agy ? '<span class="badge agy">agy</span>' : ''}`;
-          $('btn-draw').disabled = !st.agy;
-          if (!st.agy) $('pose-status').textContent = 'agy tidak ditemukan di PC ini.';
-          return;
-        }
-      } catch (e) { bridge = false; }
+      el.className = 'hint';
+      el.textContent = info;
+      $('btn-draw').disabled = true;
+      const brain = $('brain');
+      const claudeOpt = brain.querySelector('option[value="claude"]');
+      if (claudeOpt) claudeOpt.disabled = true;
+      brain.value = 'local';
+    };
+    const isLocal = /^(localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(location.hostname);
+    if (location.protocol === 'file:' || !isLocal) {
+      goLocal('Mode statis: gerakan disusun agen lokal di browser. Claude & agy hanya tersedia lewat server lokal.');
+      return;
     }
-    el.className = 'hint warn';
-    el.innerHTML = 'Claude &amp; agy butuh server lokal: jalankan <code>node server.js</code> di folder stickman, lalu buka <b>http://127.0.0.1:5173</b>. Sementara ini dipakai agen lokal.';
-    $('btn-draw').disabled = true;
+    try {
+      // Hanya server.js yang mengirim CSP ini; server statis biasa tidak pernah ditembak /api/status.
+      const probe = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' });
+      const csp = probe.headers.get('content-security-policy') || '';
+      if (!probe.ok || !csp.includes("connect-src 'self'")) throw new Error('bukan server.js');
+      const r = await fetch('/api/status');
+      if (!r.ok) return goLocal('Mode statis: agen lokal aktif di browser. Claude & agy tidak tersedia tanpa server lokal.');
+      const st = await r.json();
+      bridge = !!(st.claude || st.agy);
+      if (bridge) {
+        el.className = 'hint ok';
+        el.innerHTML = `Terhubung: ${st.claude ? `<span class="badge claude">Claude</span> (${escHtml(st.claudeModel)})` : ''} ${st.agy ? '<span class="badge agy">agy</span>' : ''}`;
+        $('btn-draw').disabled = !st.agy;
+        if (!st.agy) $('pose-status').textContent = 'agy tidak ditemukan di PC ini.';
+        return;
+      }
+    } catch (e) { /* server.js tidak jalan */ }
+    goLocal('Mode statis: agen lokal aktif di browser. Claude & agy tidak tersedia tanpa server lokal.');
   }
 
   function setBusy(on) {
@@ -174,7 +188,7 @@
     const text = $('pose-prompt').value.trim();
     const el = $('pose-status');
     if (!text) { el.className = 'hint warn'; el.textContent = 'Tulis dulu pose yang mau digambar.'; return; }
-    if (!bridge) { el.className = 'hint warn'; el.textContent = 'Server lokal belum jalan (node server.js).'; return; }
+    if (!bridge) { el.className = 'hint'; el.textContent = 'Mode statis: gambar pose dengan agy hanya tersedia lewat server lokal.'; return; }
     $('btn-draw').disabled = true;
     el.className = 'hint';
     el.innerHTML = '<span class="spin"></span>agy sedang menggambar pose tempur…';
@@ -191,17 +205,27 @@
     }
   }
 
-  function runAgent() {
+  let demoLoopOff = false; // demo mematikan "Ulang"; dikembalikan saat pengguna menjalankan perintah sendiri
+  function runAgent(options = {}) {
+    const autoplay = options.autoplay !== false;
+    const demo = !!options.demo;
     const prompt = $('prompt').value.trim();
-    save();
+    if (!demo) save();
     if (busy) return;
+    if (!demo && demoLoopOff) {
+      demoLoopOff = false;
+      $('loop').checked = true;
+      player.state.loop = true;
+    }
     if (!prompt) {
       writeLog(['<span class="warn">Tulis dulu perintahnya, misalnya “pukul 3 kali lalu tendangan terbang”.</span>']);
       return;
     }
     if ($('brain').value === 'claude' && bridge) { runClaude(prompt); return; }
     const result = SM.plan(prompt);
-    const lines = ['<div class="head">🧠 Menyusun kombo lokal…</div>'];
+    const lines = [demo
+      ? '<div class="head">🎬 Demo otomatis (agen lokal)…</div>'
+      : '<div class="head">🧠 Menyusun kombo lokal…</div>'];
     lines.push('<span class="muted">Mulai dari pose kuda-kuda di kiri + mesin VFX anime aktif.</span>');
     result.info.forEach((t) => lines.push(`<span class="muted">${escHtml(t)}</span>`));
     if (!result.steps.length) {
@@ -212,7 +236,12 @@
     }
     plan = result;
     const anim = SM.compile(editor.getPose(), plan.steps);
-    player.setAnim(anim, { autoplay: true });
+    if (demo) {
+      $('loop').checked = false;
+      player.state.loop = false;
+      demoLoopOff = true;
+    }
+    player.setAnim(anim, { autoplay });
     updateFxBadge();
     const fxTotal = player.state.combat ? player.state.combat.events.length : 0;
     lines.push('<div class="head">📋 Rencana koreografi:</div>' +
@@ -221,7 +250,7 @@
         return `<li>${escHtml(SM.describeStep(s))} <span class="muted">· ${(sp.end - sp.start).toFixed(1)} d</span></li>`;
       }).join('') + '</ol>');
     result.unknown.forEach((u) => lines.push(`<span class="warn">⚠ Dilewati, belum paham: “${escHtml(u)}”</span>`));
-    lines.push(`<span class="ok">✓ ${anim.keys.length} keyframe · ⚡ ${fxTotal} efek benturan · total ${anim.duration.toFixed(1)} d. Memutar…</span>`);
+    lines.push(`<span class="ok">✓ ${anim.keys.length} keyframe · ⚡ ${fxTotal} efek benturan · total ${anim.duration.toFixed(1)} d. ${autoplay ? 'Memutar…' : 'Siap diputar.'}</span>`);
     writeLog(lines);
   }
 
@@ -253,7 +282,7 @@
     $('prompt').value = e.target.textContent;
     runAgent();
   });
-  $('btn-go').addEventListener('click', runAgent);
+  $('btn-go').addEventListener('click', () => runAgent());
   $('prompt').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); runAgent(); }
   });
@@ -272,7 +301,7 @@
   });
   $('scrub').addEventListener('change', () => { scrubbing = false; });
   $('speed').addEventListener('change', () => { player.state.speed = +$('speed').value; });
-  $('loop').addEventListener('change', () => { player.state.loop = $('loop').checked; });
+  $('loop').addEventListener('change', () => { demoLoopOff = false; player.state.loop = $('loop').checked; });
 
   $('fx').checked = saved.fx !== undefined ? !!saved.fx : true;
   $('impact').checked = saved.impact !== undefined ? !!saved.impact : true;
@@ -357,5 +386,9 @@
   if (params.get('prompt')) {
     runAgent();
     if (params.has('t')) { player.pause(); player.seek(+params.get('t')); }
+  } else if (!saved.prompt && !params.has('pose')) {
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('prompt').value = 'kumpul tenaga lalu dash dan pukulan super';
+    runAgent({ autoplay: !reduceMotion, demo: true });
   }
 })();

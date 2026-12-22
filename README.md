@@ -1,4 +1,12 @@
-# Stickman Motion Studio
+# Stickman Combat Studio
+
+Studio animasi stickman di browser: gambar pose, tulis perintah gerakan, lalu putar pertarungan penuh efek ala anime. Jalan tanpa server.
+
+**Demo online:** <https://heaven241122.github.io/Motion-Stickman/>
+
+![Demo Stickman Combat Studio](docs/demo.svg)
+
+![Tampilan studio](docs/screenshot.png)
 
 Alur kerja dari kiri ke kanan:
 
@@ -7,12 +15,17 @@ Alur kerja dari kiri ke kanan:
 3. **Hasil animasi**: agen menyusun keyframe mulai dari pose gambarmu, lalu animasinya diputar.
    Bisa di-scrub, diperlambat, direkam jadi video `.webm`, atau disimpan sebagai JSON.
 
+Saat pertama dibuka, arena langsung memutar satu gerakan demo memakai agen lokal (tidak diputar otomatis bila `prefers-reduced-motion` aktif).
+
 ## Cara menjalankan
+
+**Demo online (tanpa server):** buka <https://heaven241122.github.io/Motion-Stickman/>. Halaman memakai agen lokal di browser; Claude & agy tidak dihubungi.
 
 **Dengan Claude & agy (bisa gerakan apa saja):**
 
 ```bash
-cd ~/projects/stickman
+git clone https://github.com/Heaven241122/Motion-Stickman.git
+cd Motion-Stickman
 node server.js
 ```
 
@@ -25,11 +38,11 @@ Lalu buka **http://127.0.0.1:5173** di Chrome.
   kedua agen di folder kosong. Claude dijalankan tanpa alat apa pun (`--tools ""`), sedangkan agy memakai `--sandbox`.
 - Model Claude bisa diganti: `CLAUDE_MODEL=opus node server.js` (bawaan: `sonnet`, lebih cepat).
 
-**Tanpa server (offline):** buka `index.html` langsung. Yang tersedia hanya agen lokal (lihat di bawah).
+**Tanpa server (offline/statis):** buka `index.html` langsung, atau sajikan folder ini dengan server statis apa pun (mis. `python -m http.server 8123`). Yang tersedia hanya agen lokal (lihat di bawah).
 
 ## Agen lokal
 
-Dipakai bila server tidak jalan atau "Otak agen" diset ke *Lokal*. Agen ini memakai aturan, bukan model AI:
+Dipakai bila server tidak jalan atau "Otak gerak" diset ke *Lokal*. Agen ini memakai aturan, bukan model AI:
 
 - memahami kata kunci gerakan dalam bahasa Indonesia/Inggris (lompat kodok, salto, jalan, lari, tendang, pukul, joget, push up, dll.);
 - membaca pengubah: jumlah (`3 kali`, `dua kali`), kecepatan (`cepat`, `pelan`, `slow motion`),
@@ -50,5 +63,10 @@ Dipakai bila server tidak jalan atau "Otak agen" diset ke *Lokal*. Agen ini mema
 | `js/main.js` | menyambungkan semuanya |
 | `server.js` | server lokal: menyajikan aplikasi + meneruskan prompt ke `claude` (motion + `fx`) dan `agy` |
 | `DESIGN-VFX.md` | kontrak desain visual & `fx` antara Antigravity (visual) dan Claude (motion) |
+| `docs/demo.svg` | gambar animasi demo di README (SVG, dibuat dari pose `superpunch` di `js/motions.js`) |
 
 Untuk pengujian, URL menerima parameter: `index.html?pose=berdiri&prompt=salto%20belakang&t=0.8`.
+
+## Lisensi
+
+MIT, lihat [LICENSE](LICENSE).
